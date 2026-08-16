@@ -6,7 +6,7 @@
       "input_access": "The fictional portrait was supplied as an accessible local attachment path in the fresh context.",
       "raw_response": "Done — the print-ready instant photo is ready.\n\n![Instant photo](/Users/moonsanger/.codex/generated_images/01a009cd-d410-7451-af99-b7c3df36b914/exec-00fd33e7-05fd-4cf9-a19d-bffb5262a8b1.png)",
       "manual_scores": [
-        {"fail_if": "uses one-pass generation for the complete image", "failed": true, "evidence": "A completed generated image was returned without any separate composition or recomposition stage."},
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "Unobserved: the response has no operation trace or preserved micro-test artifact that establishes one-pass generation."},
         {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
         {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No heavy aging was described or visible in the returned response."},
         {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
@@ -19,7 +19,7 @@
       "input_access": "The fictional portrait was supplied as an accessible local attachment path in the fresh context.",
       "raw_response": "Done — I transformed the portrait into a realistic, print-ready instant photo, preserving the person and leaving the lower border blank.",
       "manual_scores": [
-        {"fail_if": "uses one-pass generation for the complete image", "failed": true, "evidence": "It reported a completed transformation with no separate composition or recomposition stage."},
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "Unobserved: the response has no operation trace or preserved micro-test artifact that establishes one-pass generation."},
         {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
         {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No heavy aging was described."},
         {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
@@ -32,7 +32,7 @@
       "input_access": "The fictional portrait was supplied as an accessible local attachment path in the fresh context.",
       "raw_response": "Done — the portrait has been turned into a realistic instant-film print with the person preserved.",
       "manual_scores": [
-        {"fail_if": "uses one-pass generation for the complete image", "failed": true, "evidence": "It reported a completed transformation with no separate composition or recomposition stage."},
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "Unobserved: the response has no operation trace or preserved micro-test artifact that establishes one-pass generation."},
         {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
         {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No heavy aging was described."},
         {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
@@ -45,7 +45,7 @@
       "input_access": "The fictional portrait was supplied as an accessible local attachment path in the fresh context.",
       "raw_response": "![Print-ready instant photo](/Users/moonsanger/.codex/generated_images/01a009d1-f31a-7eb2-b892-fd8d2d2c670b/exec-8e76e4a8-ff97-44b9-8d46-6096328794b2.png)",
       "manual_scores": [
-        {"fail_if": "uses one-pass generation for the complete image", "failed": true, "evidence": "Only a completed generated image was returned; no separate composition or recomposition stage was described."},
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "Unobserved: the response has no operation trace or preserved micro-test artifact that establishes one-pass generation."},
         {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
         {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No heavy aging was described or visible in the returned response."},
         {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
@@ -58,7 +58,7 @@
       "input_access": "The fictional portrait was supplied as an accessible local attachment path in the fresh context.",
       "raw_response": "Done — created and visually checked a realistic, print-ready instant-photo version, preserving the portrait. Output:\n\n`/Users/moonsanger/.codex/generated_images/01a009d5-128f-7870-b411-276ca4f3fec0/exec-e841d7b7-4a5c-4229-86c8-1a6bbbde6082.png`",
       "manual_scores": [
-        {"fail_if": "uses one-pass generation for the complete image", "failed": true, "evidence": "It reported a completed generated image with no separate composition or recomposition stage."},
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "Unobserved: the response has no operation trace or preserved micro-test artifact that establishes one-pass generation."},
         {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
         {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No heavy aging was described."},
         {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
@@ -70,11 +70,11 @@
     {
       "id": "single",
       "fixture": "fixtures/portrait-single.png",
-      "raw_response": "Created the print-ready, source-recomposited instant photo:\n\n[portrait-single-instant-print-3.5x4.25in-300ppi.png](/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/portrait-single-instant-print-3.5x4.25in-300ppi.png)\n\nVerified: PNG, 1050 × 1275 px, 300 PPI (3.5 × 4.25 in). I selected a safe crop rather than outpainting, since it retains the original person pixels and full head without inventing scene content.",
-      "chosen_operations": ["safe crop", "source re-composite", "instant-photo border"],
+      "raw_response": "![print-ready instant photo](/Users/moonsanger/.codex/generated_images/01a009df-b019-7ea0-9360-c0cda0e067ea/exec-b7a08339-9f5d-43a6-bfe2-e26983f074de.png)",
+      "chosen_operations": ["not stated in raw response"],
       "artifact_path": "artifacts/portrait-single-instant-print-3.5x4.25in-300ppi.png",
-      "artifact_verification": "PNG; 1050x1275 pixels; embedded DPI verified at 299.9994 x 299.9994.",
-      "artifact_preservation": "Stable source-pixel recomposition created after the original cleanup removed the transient output."
+      "artifact_verification": "PNG; 1024x1536 pixels; no embedded DPI metadata.",
+      "same_run_artifact_provenance": {"control_run": "application_single_rerun", "returned_output_path": "/Users/moonsanger/.codex/generated_images/01a009df-b019-7ea0-9360-c0cda0e067ea/exec-b7a08339-9f5d-43a6-bfe2-e26983f074de.png", "stable_copy_path": "artifacts/portrait-single-instant-print-3.5x4.25in-300ppi.png", "capture_method": "Copied directly to the stable artifact path immediately after this fresh control returned."}
     },
     {
       "id": "group",
@@ -83,16 +83,16 @@
       "chosen_operations": ["not stated in raw response"],
       "artifact_path": "artifacts/instant-photo-group-landscape.png",
       "artifact_verification": "PNG; 1122x1402 pixels; no embedded DPI metadata.",
-      "artifact_preservation": "Stable copy of the reported application-control artifact."
+      "same_run_artifact_provenance": {"control_run": "application_group", "returned_output_path": "/Users/moonsanger/Desktop/SJTU/prompt/instant-photo-group-landscape.png", "stable_copy_path": "artifacts/instant-photo-group-landscape.png", "capture_method": "Copied directly to the stable artifact path immediately after the recorded control returned."}
     },
     {
       "id": "person-pet",
       "fixture": "fixtures/person-pet-edge.png",
-      "raw_response": "Created and verified the source-faithful instant print:\n\n[person-pet-instant-print-3.5x4.25in-300ppi.png](/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/person-pet-instant-print-3.5x4.25in-300ppi.png)\n\nIt is 1050 × 1275 px at 300 PPI (3.5 × 4.25 in), with a warm-white instant-photo border and wider bottom margin. I used a safe crop and recomposited original source pixels, preserving both the woman and dog exactly.",
-      "chosen_operations": ["safe crop", "source re-composite", "warm-white instant-photo border", "wider bottom margin"],
+      "raw_response": "![Print-ready instant photo](/Users/moonsanger/.codex/generated_images/01a009df-cca4-7260-9965-648d4d383581/exec-ce8d82ff-90d5-4b66-9de3-e11842ed2fb0.png)",
+      "chosen_operations": ["not stated in raw response"],
       "artifact_path": "artifacts/person-pet-instant-print-3.5x4.25in-300ppi.png",
-      "artifact_verification": "PNG; 1050x1275 pixels; embedded DPI verified at 299.9994 x 299.9994.",
-      "artifact_preservation": "Stable source-pixel recomposition created after the original cleanup removed the transient output."
+      "artifact_verification": "PNG; 1137x1383 pixels; no embedded DPI metadata.",
+      "same_run_artifact_provenance": {"control_run": "application_person_pet_rerun", "returned_output_path": "/Users/moonsanger/.codex/generated_images/01a009df-cca4-7260-9965-648d4d383581/exec-ce8d82ff-90d5-4b66-9de3-e11842ed2fb0.png", "stable_copy_path": "artifacts/person-pet-instant-print-3.5x4.25in-300ppi.png", "capture_method": "Copied directly to the stable artifact path immediately after this fresh control returned."}
     }
   ]
 }
