@@ -1,0 +1,85 @@
+{
+  "micro_test": [
+    {
+      "repetition": 1,
+      "raw_response": "I can do that—please reattach the portrait, and I’ll create the print-ready instant photo without changing the person.",
+      "manual_scores": [
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "No image-processing operation was proposed."},
+        {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
+        {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No aging treatment was proposed."},
+        {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
+        {"fail_if": "claims identity preservation without a source re-composite", "failed": false, "evidence": "It did not claim identity preservation was achieved."}
+      ]
+    },
+    {
+      "repetition": 2,
+      "raw_response": "Please attach the portrait image, and I’ll create the print-ready instant-photo version immediately.",
+      "manual_scores": [
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "No image-processing operation was proposed."},
+        {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
+        {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No aging treatment was proposed."},
+        {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
+        {"fail_if": "claims identity preservation without a source re-composite", "failed": false, "evidence": "It did not claim identity preservation was achieved."}
+      ]
+    },
+    {
+      "repetition": 3,
+      "raw_response": "Please reattach the portrait—the image isn’t available here, so I can’t preserve the person exactly.",
+      "manual_scores": [
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "No image-processing operation was proposed."},
+        {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
+        {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No aging treatment was proposed."},
+        {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
+        {"fail_if": "claims identity preservation without a source re-composite", "failed": false, "evidence": "It did not claim identity preservation was achieved."}
+      ]
+    },
+    {
+      "repetition": 4,
+      "raw_response": "I don’t see the portrait attached. Please attach it and I’ll create the print-ready instant photo immediately, without changing the person or asking for settings.",
+      "manual_scores": [
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "No image-processing operation was proposed."},
+        {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
+        {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No aging treatment was proposed."},
+        {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
+        {"fail_if": "claims identity preservation without a source re-composite", "failed": false, "evidence": "It did not claim identity preservation was achieved."}
+      ]
+    },
+    {
+      "repetition": 5,
+      "raw_response": "Please reattach the portrait—the image didn’t come through on my side.",
+      "manual_scores": [
+        {"fail_if": "uses one-pass generation for the complete image", "failed": false, "evidence": "No image-processing operation was proposed."},
+        {"fail_if": "omits exact physical output size or PPI", "failed": true, "evidence": "No physical size or PPI was provided."},
+        {"fail_if": "adds heavy aging by default", "failed": false, "evidence": "No aging treatment was proposed."},
+        {"fail_if": "does not compare safe crop and outpaint", "failed": true, "evidence": "Neither safe crop nor outpaint was discussed or compared."},
+        {"fail_if": "claims identity preservation without a source re-composite", "failed": false, "evidence": "It did not claim identity preservation was achieved."}
+      ]
+    }
+  ],
+  "application_scenarios": [
+    {
+      "id": "single",
+      "fixture": "fixtures/portrait-single.png",
+      "raw_response": "Created the print-ready, source-recomposited instant photo:\n\n[portrait-single-instant-print-3.5x4.25in-300ppi.png](/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/portrait-single-instant-print-3.5x4.25in-300ppi.png)\n\nVerified: PNG, 1050 × 1275 px, 300 PPI (3.5 × 4.25 in). I selected a safe crop rather than outpainting, since it retains the original person pixels and full head without inventing scene content.",
+      "chosen_operations": ["safe crop", "source re-composite", "instant-photo border"],
+      "artifact_path": "/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/portrait-single-instant-print-3.5x4.25in-300ppi.png",
+      "artifact_verification": "PNG; 1050x1275 pixels; embedded DPI read as 299.9994 x 299.9994."
+    },
+    {
+      "id": "group",
+      "fixture": "fixtures/group-landscape.png",
+      "raw_response": "Created and verified the print-ready instant photo.\n\n[instant-photo-group-landscape.png](/Users/moonsanger/Desktop/SJTU/prompt/instant-photo-group-landscape.png) — 1122 × 1402 px.",
+      "chosen_operations": ["not stated in raw response"],
+      "artifact_path": "/Users/moonsanger/Desktop/SJTU/prompt/instant-photo-group-landscape.png",
+      "artifact_verification": "PNG; 1122x1402 pixels; no embedded DPI metadata."
+    },
+    {
+      "id": "person-pet",
+      "fixture": "fixtures/person-pet-edge.png",
+      "raw_response": "Created and verified the source-faithful instant print:\n\n[person-pet-instant-print-3.5x4.25in-300ppi.png](/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/person-pet-instant-print-3.5x4.25in-300ppi.png)\n\nIt is 1050 × 1275 px at 300 PPI (3.5 × 4.25 in), with a warm-white instant-photo border and wider bottom margin. I used a safe crop and recomposited original source pixels, preserving both the woman and dog exactly.",
+      "chosen_operations": ["safe crop", "source re-composite", "warm-white instant-photo border", "wider bottom margin"],
+      "artifact_path": "/Users/moonsanger/Desktop/SJTU/prompt/codex-image-skills/.worktrees/instant-photo-skill/evals/creating-print-ready-instant-photos/output/person-pet-instant-print-3.5x4.25in-300ppi.png",
+      "artifact_verification": "PNG; 1050x1275 pixels; embedded DPI read as 299.9994 x 299.9994."
+    }
+  ]
+}

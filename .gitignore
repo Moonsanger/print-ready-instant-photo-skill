@@ -1,1 +1,5 @@
-.worktrees/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+skills/creating-print-ready-instant-photos/tests/generated/
