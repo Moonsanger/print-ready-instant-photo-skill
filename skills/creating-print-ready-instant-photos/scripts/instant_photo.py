@@ -1,10 +1,38 @@
 """Instant photo helpers."""
 
+import hashlib
 import json
 import math
+import random
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+
+from PIL import (
+    Image,
+    ImageChops,
+    ImageCms,
+    ImageDraw,
+    ImageEnhance,
+    ImageFilter,
+    ImageOps,
+)
+
+
+FRESH_FILM = {
+    "instax": {
+        "color": 1.04,
+        "contrast": 0.98,
+        "sharpness": 0.96,
+        "grain_opacity": 0.025,
+    },
+    "polaroid": {
+        "color": 0.97,
+        "contrast": 0.94,
+        "sharpness": 0.90,
+        "grain_opacity": 0.035,
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -51,6 +79,14 @@ class LayoutChoice:
     crop: CropCandidate | None
     outpaint: OutpaintPlan
     score: float
+
+
+@dataclass(frozen=True)
+class SubjectLimits:
+    max_subject_ev: float = 0.3
+    max_local_contrast: float = 0.08
+    max_background_desaturation: float = 0.05
+    max_edge_ev: float = 0.2
 
 
 def mm_to_px(mm: float, dpi: int = 300) -> int:
@@ -243,3 +279,231 @@ def choose_profile(
         choices.values(),
         key=lambda choice: (choice.score, tie_order[choice.profile_id]),
     )
+
+
+def recomposite_source(
+    canvas: Image.Image, source: Image.Image, box: Box
+) -> Image.Image:
+    result = canvas.convert("RGB").copy()
+    result.paste(source.convert("RGB"), (box.left, box.top))
+    return result
+
+
+def _bounded_adjustment(value: float, maximum: float) -> float:
+    return max(0.0, min(float(value), maximum))
+
+
+def _focal_mask(size: tuple[int, int], focal_point: tuple[int, int]) -> Image.Image:
+    width, height = size
+    focal_x = _clamp(round(focal_point[0]), 0, width - 1)
+    focal_y = _clamp(round(focal_point[1]), 0, height - 1)
+    radius_x = max(1, round(width * 0.22))
+    radius_y = max(1, round(height * 0.22))
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).ellipse(
+        (
+            focal_x - radius_x,
+            focal_y - radius_y,
+            focal_x + radius_x,
+            focal_y + radius_y,
+        ),
+        fill=255,
+    )
+    return mask.filter(ImageFilter.GaussianBlur(max(1.0, min(size) * 0.18)))
+
+
+def apply_subject_emphasis(
+    image: Image.Image,
+    focal_point: tuple[int, int],
+    subject_ev: float = 0.0,
+    local_contrast: float = 0.0,
+    background_desaturation: float = 0.0,
+    edge_ev: float = 0.0,
+    limits: SubjectLimits | None = None,
+) -> Image.Image:
+    hard_limits = SubjectLimits()
+    limits = limits or hard_limits
+    subject_ev = _bounded_adjustment(
+        subject_ev, min(limits.max_subject_ev, hard_limits.max_subject_ev)
+    )
+    local_contrast = _bounded_adjustment(
+        local_contrast,
+        min(limits.max_local_contrast, hard_limits.max_local_contrast),
+    )
+    background_desaturation = _bounded_adjustment(
+        background_desaturation,
+        min(
+            limits.max_background_desaturation,
+            hard_limits.max_background_desaturation,
+        ),
+    )
+    edge_ev = _bounded_adjustment(
+        edge_ev, min(limits.max_edge_ev, hard_limits.max_edge_ev)
+    )
+
+    result = image.convert("RGB")
+    if not any((subject_ev, local_contrast, background_desaturation, edge_ev)):
+        return result.copy()
+
+    focal_mask = _focal_mask(result.size, focal_point)
+    emphasized = ImageEnhance.Brightness(result).enhance(2**subject_ev)
+    emphasized = ImageEnhance.Contrast(emphasized).enhance(1 + local_contrast)
+    result = Image.composite(emphasized, result, focal_mask)
+
+    outer_mask = ImageChops.invert(focal_mask)
+    if background_desaturation:
+        desaturated = ImageEnhance.Color(result).enhance(
+            1 - background_desaturation
+        )
+        result = Image.composite(desaturated, result, outer_mask)
+    if edge_ev:
+        darkened = ImageEnhance.Brightness(result).enhance(2 ** (-edge_ev))
+        result = Image.composite(darkened, result, outer_mask)
+    return result
+
+
+def apply_film_style(image: Image.Image, style: str | dict) -> Image.Image:
+    style_name = style["style"] if isinstance(style, dict) else style
+    settings = FRESH_FILM[style_name]
+    source = image.convert("RGB")
+    rendered = ImageEnhance.Color(source).enhance(settings["color"])
+    rendered = ImageEnhance.Contrast(rendered).enhance(settings["contrast"])
+    rendered = ImageEnhance.Sharpness(rendered).enhance(settings["sharpness"])
+
+    digest = hashlib.sha256(source.tobytes()).digest()
+    grain_bytes = random.Random(int.from_bytes(digest, "big")).randbytes(
+        source.width * source.height
+    )
+    grain = Image.frombytes("L", source.size, grain_bytes).convert("RGB")
+    return Image.blend(rendered, grain, settings["grain_opacity"])
+
+
+def _paper_texture(size: tuple[int, int], profile: dict) -> Image.Image:
+    seed_material = json.dumps(profile, sort_keys=True).encode("utf-8")
+    seed = int.from_bytes(hashlib.sha256(seed_material).digest(), "big")
+    noise = random.Random(seed).randbytes(size[0] * size[1])
+    levels = bytes(245 + value % 5 for value in range(256))
+    luminance = Image.frombytes("L", size, noise.translate(levels))
+    return luminance.convert("RGB")
+
+
+def compose_paper(
+    photo: Image.Image, profile: dict, dpi: int = 300
+) -> Image.Image:
+    canvas = _paper_texture(physical_pixels(profile, dpi), profile)
+    x_mm, y_mm, width_mm, height_mm = profile["image_rect_mm"]
+    image_box = (
+        mm_to_px(x_mm, dpi),
+        mm_to_px(y_mm, dpi),
+        mm_to_px(width_mm, dpi),
+        mm_to_px(height_mm, dpi),
+    )
+    fitted = ImageOps.fit(
+        photo.convert("RGB"),
+        image_box[2:],
+        method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.5),
+    )
+    canvas.paste(fitted, image_box[:2])
+    return canvas
+
+
+def compose_preview_scene(
+    print_image: Image.Image, long_edge: int = 1600
+) -> Image.Image:
+    if long_edge <= 0:
+        raise ValueError("long_edge must be positive")
+
+    source = print_image.convert("RGB")
+    if source.width >= source.height:
+        canvas_size = (long_edge, round(long_edge * 0.8))
+    else:
+        canvas_size = (round(long_edge * 0.8), long_edge)
+    canvas = Image.new("RGB", canvas_size, (222, 222, 220))
+
+    scale = min(
+        canvas.width * 0.72 / source.width,
+        canvas.height * 0.72 / source.height,
+    )
+    paper_size = (
+        max(1, round(source.width * scale)),
+        max(1, round(source.height * scale)),
+    )
+    paper = source.resize(paper_size, Image.Resampling.LANCZOS)
+    left = (canvas.width - paper.width) // 2
+    top = (canvas.height - paper.height) // 2
+
+    shadow_mask = Image.new("L", canvas_size, 0)
+    shadow_offset = max(3, round(long_edge * 0.012))
+    ImageDraw.Draw(shadow_mask).rounded_rectangle(
+        (
+            left + shadow_offset,
+            top + shadow_offset,
+            left + paper.width + shadow_offset,
+            top + paper.height + shadow_offset,
+        ),
+        radius=max(2, round(long_edge * 0.006)),
+        fill=75,
+    )
+    shadow_mask = shadow_mask.filter(
+        ImageFilter.GaussianBlur(max(2.0, long_edge * 0.012))
+    )
+    shadow = Image.new("RGB", canvas_size, (90, 90, 90))
+    canvas = Image.composite(shadow, canvas, shadow_mask)
+    canvas.paste(paper, (left, top))
+    return canvas
+
+
+def _srgb_profile_bytes() -> bytes:
+    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+
+def save_print(photo: Image.Image, profile: dict, output: Path) -> None:
+    canvas = compose_paper(photo, profile, dpi=300).convert("RGB")
+    canvas.save(
+        output,
+        format="JPEG",
+        quality=95,
+        subsampling=0,
+        dpi=(300, 300),
+        icc_profile=_srgb_profile_bytes(),
+    )
+
+
+def save_preview(print_image: Image.Image, output: Path) -> None:
+    preview = compose_preview_scene(print_image, long_edge=1600)
+    preview.convert("RGB").save(
+        output,
+        format="JPEG",
+        quality=92,
+        subsampling=0,
+        icc_profile=_srgb_profile_bytes(),
+    )
+
+
+def verify_export(path: Path, profile: dict, kind: str) -> list[str]:
+    if kind not in {"print", "preview"}:
+        raise ValueError("kind must be 'print' or 'preview'")
+
+    errors: list[str] = []
+    path = Path(path)
+    with Image.open(path) as image:
+        if kind == "print" and image.size != physical_pixels(profile):
+            errors.append("wrong print dimensions")
+        if image.mode != "RGB":
+            errors.append("output must be RGB")
+        if "A" in image.getbands():
+            errors.append("output must not contain alpha")
+        if kind == "print" and not image.info.get("icc_profile"):
+            errors.append("missing sRGB profile")
+        if kind == "print" and any(
+            abs(value - 300) >= 1 for value in image.info.get("dpi", (0, 0))
+        ):
+            errors.append("wrong print DPI")
+
+    filename = path.name.lower()
+    if kind == "print" and "print-300ppi" not in filename:
+        errors.append("print filename missing print-300ppi marker")
+    if kind == "preview" and "preview" not in filename:
+        errors.append("preview filename missing preview marker")
+    return errors
