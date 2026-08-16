@@ -195,6 +195,19 @@ def test_verify_export_reports_stable_dimension_and_filename_errors(tmp_path):
     ]
 
 
+def test_verify_export_rejects_a_non_srgb_icc_profile(tmp_path):
+    profile = instant_photo.load_profiles(PROFILES)["instax-mini"]
+    lab_profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("LAB")).tobytes()
+    output = tmp_path / "portrait-print-300ppi.jpg"
+    Image.new("RGB", (638, 1016), "white").save(
+        output, dpi=(300, 300), icc_profile=lab_profile
+    )
+
+    assert instant_photo.verify_export(output, profile, "print") == [
+        "output profile must be sRGB"
+    ]
+
+
 def test_verify_export_rejects_rgba_and_alpha_explicitly(tmp_path):
     profile = instant_photo.load_profiles(PROFILES)["instax-mini"]
     srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()

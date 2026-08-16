@@ -6,6 +6,7 @@ import math
 import random
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
+from io import BytesIO
 from pathlib import Path
 
 from PIL import (
@@ -481,6 +482,21 @@ def save_preview(print_image: Image.Image, output: Path) -> None:
     )
 
 
+def _is_srgb_profile(profile_bytes: bytes) -> bool:
+    try:
+        profile = ImageCms.ImageCmsProfile(BytesIO(profile_bytes))
+        color_space = profile.profile.xcolor_space.strip().casefold()
+        identifiers = " ".join(
+            (
+                ImageCms.getProfileName(profile),
+                ImageCms.getProfileDescription(profile),
+            )
+        ).casefold()
+    except (OSError, TypeError, ValueError):
+        return False
+    return color_space == "rgb" and "srgb" in identifiers
+
+
 def verify_export(path: Path, profile: dict, kind: str) -> list[str]:
     if kind not in {"print", "preview"}:
         raise ValueError("kind must be 'print' or 'preview'")
@@ -494,8 +510,12 @@ def verify_export(path: Path, profile: dict, kind: str) -> list[str]:
             errors.append("output must be RGB")
         if "A" in image.getbands():
             errors.append("output must not contain alpha")
-        if kind == "print" and not image.info.get("icc_profile"):
-            errors.append("missing sRGB profile")
+        if kind == "print":
+            icc_profile = image.info.get("icc_profile")
+            if not icc_profile:
+                errors.append("missing sRGB profile")
+            elif not _is_srgb_profile(icc_profile):
+                errors.append("output profile must be sRGB")
         if kind == "print" and any(
             abs(value - 300) >= 1 for value in image.info.get("dpi", (0, 0))
         ):
