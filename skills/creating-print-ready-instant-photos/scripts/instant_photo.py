@@ -1,9 +1,11 @@
-"""Instant photo helpers."""
+"""Instant photo helpers and the manifest-driven command-line workflow."""
 
+import argparse
 import hashlib
 import json
 import math
 import random
+import sys
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
@@ -527,3 +529,378 @@ def verify_export(path: Path, profile: dict, kind: str) -> list[str]:
     if kind == "preview" and "preview" not in filename:
         errors.append("preview filename missing preview marker")
     return errors
+
+
+MANIFEST_VERSION = 1
+HASH_CHUNK_SIZE = 1024 * 1024
+
+
+def sha256_file(path: Path) -> str:
+    """Return a source-file digest without loading the whole file into memory."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        while chunk := handle.read(HASH_CHUNK_SIZE):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _normalized_source(path: Path) -> Image.Image:
+    """Load an EXIF-normalized copy while leaving the source file untouched."""
+    with Image.open(path) as opened:
+        return ImageOps.exif_transpose(opened).convert("RGB").copy()
+
+
+def inspect_one(path: Path) -> dict:
+    path = Path(path)
+    source_sha256: str | None = None
+    try:
+        source_sha256 = sha256_file(path)
+        normalized = _normalized_source(path)
+        return {
+            "source": str(path),
+            "status": "ready",
+            "error": None,
+            "normalized_size": list(normalized.size),
+            "source_sha256": source_sha256,
+        }
+    except (OSError, ValueError) as exc:
+        return {
+            "source": str(path),
+            "status": "error",
+            "error": str(exc),
+            "normalized_size": None,
+            "source_sha256": source_sha256,
+        }
+
+
+def _write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _parse_pair(value: str) -> tuple[int, int]:
+    try:
+        first, second = (int(part) for part in value.split(","))
+    except ValueError as exc:
+        raise ValueError("expected X,Y") from exc
+    return first, second
+
+
+def _parse_box(value: str) -> Box:
+    try:
+        left, top, right, bottom = (int(part) for part in value.split(","))
+    except ValueError as exc:
+        raise ValueError("expected L,T,R,B") from exc
+    box = Box(left, top, right, bottom)
+    if box.width <= 0 or box.height <= 0:
+        raise ValueError("protected box must have positive dimensions")
+    return box
+
+
+def _box_values(box: Box) -> list[int]:
+    return [box.left, box.top, box.right, box.bottom]
+
+
+def _box_from_values(values: list[int]) -> Box:
+    if len(values) != 4:
+        raise ValueError("box must contain four coordinates")
+    return Box(*values)
+
+
+def _oriented_target_ratio(profile: dict, orientation: str) -> float:
+    width_mm, height_mm = _oriented_image_mm(profile, orientation)
+    return width_mm / height_mm
+
+
+def prepare_one(
+    source_path: Path,
+    profiles_path: Path,
+    output_dir: Path,
+    focus: tuple[int, int],
+    protected_boxes: list[Box],
+    subject_count: int,
+) -> dict:
+    item = inspect_one(source_path)
+    if item["status"] == "error":
+        return item
+
+    try:
+        profiles = load_profiles(profiles_path)
+        source = _normalized_source(source_path)
+        choice = choose_profile(source.size, profiles, subject_count, min_source_ppi=300)
+        profile = profiles[choice.profile_id]
+        target_ratio = _oriented_target_ratio(profile, choice.orientation)
+        crop = build_crop_candidate(source.size, target_ratio, focus, protected_boxes)
+        outpaint = build_outpaint_plan(source.size, target_ratio, focus)
+
+        output_dir.mkdir(parents=True, exist_ok=True)
+        crop_path: Path | None = None
+        if crop is not None:
+            crop_path = output_dir / "crop-candidate.jpg"
+            source.crop(tuple(_box_values(crop.box))).save(
+                crop_path, format="JPEG", quality=95, subsampling=0
+            )
+
+        guide_path = output_dir / "outpaint-guide.png"
+        guide = Image.new("RGB", outpaint.canvas_size, "#808080")
+        guide.paste(source, (outpaint.source_box.left, outpaint.source_box.top))
+        guide.save(guide_path, format="PNG")
+
+        source_for_ppi = crop.box if crop is not None else Box(0, 0, *source.size)
+        warnings: list[str] = []
+        if not _source_supplies_ppi(
+            (source_for_ppi.width, source_for_ppi.height), profile, choice.orientation, 300
+        ):
+            warnings.append("low_print_resolution")
+
+        item.update(
+            {
+                "profile_id": choice.profile_id,
+                "profile": profile,
+                "orientation": choice.orientation,
+                "focus": list(focus),
+                "protected_boxes": [_box_values(box) for box in protected_boxes],
+                "warnings": warnings,
+                "crop": None
+                if crop is None
+                else {
+                    "path": str(crop_path),
+                    "box": _box_values(crop.box),
+                    "removed_fraction": crop.removed_fraction,
+                },
+                "outpaint": {
+                    "guide_path": str(guide_path),
+                    "canvas_size": list(outpaint.canvas_size),
+                    "source_box": _box_values(outpaint.source_box),
+                    "added_fraction": outpaint.added_fraction,
+                },
+            }
+        )
+    except (KeyError, OSError, ValueError) as exc:
+        item.update({"status": "error", "error": str(exc)})
+    return item
+
+
+def prepare_manifest(
+    source_path: Path,
+    profiles_path: Path,
+    output_dir: Path,
+    focus: tuple[int, int],
+    protected_boxes: list[Box],
+    subject_count: int,
+) -> dict:
+    item = prepare_one(
+        source_path, profiles_path, output_dir, focus, protected_boxes, subject_count
+    )
+    return {
+        "version": MANIFEST_VERSION,
+        "profiles_path": str(profiles_path),
+        "items": [item],
+    }
+
+
+def load_source(manifest: dict) -> Image.Image:
+    return _normalized_source(Path(manifest["source"]))
+
+
+def source_box(manifest: dict) -> Box:
+    return _box_from_values(manifest["outpaint"]["source_box"])
+
+
+def outpaint_plan(manifest: dict) -> OutpaintPlan:
+    return OutpaintPlan(
+        canvas_size=tuple(manifest["outpaint"]["canvas_size"]),
+        source_box=source_box(manifest),
+        added_fraction=float(manifest["outpaint"]["added_fraction"]),
+    )
+
+
+def load_crop_candidate(manifest: dict) -> Image.Image:
+    crop = manifest.get("crop")
+    if not crop or not crop.get("path"):
+        raise ValueError("crop selection is unavailable for this item")
+    with Image.open(crop["path"]) as candidate:
+        return candidate.convert("RGB").copy()
+
+
+def conservative_extension(source: Image.Image, plan: OutpaintPlan) -> Image.Image:
+    """Blur only synthesized extension pixels, then restore the full source."""
+    extension = ImageOps.fit(
+        source.convert("RGB"), plan.canvas_size, method=Image.Resampling.LANCZOS
+    ).filter(ImageFilter.GaussianBlur(max(8.0, min(plan.canvas_size) * 0.04)))
+    extension.paste(source.convert("RGB"), (plan.source_box.left, plan.source_box.top))
+    return extension
+
+
+def render_selection(
+    manifest: dict, selection: str, outpaint_image: Path | None
+) -> Image.Image:
+    if selection == "crop":
+        return load_crop_candidate(manifest)
+    if selection == "outpaint":
+        if outpaint_image is None:
+            raise ValueError("outpaint selection requires --outpaint-image")
+        with Image.open(outpaint_image) as generated:
+            canvas = generated.convert("RGB").copy()
+        plan = outpaint_plan(manifest)
+        if canvas.size != plan.canvas_size:
+            raise ValueError("outpaint image dimensions must match the prepared guide")
+        return recomposite_source(canvas, load_source(manifest), plan.source_box)
+    if selection == "conservative":
+        return conservative_extension(load_source(manifest), outpaint_plan(manifest))
+    raise ValueError(f"unsupported selection: {selection}")
+
+
+def _render_one(
+    item: dict, selection: str, outpaint_image: Path | None, output_dir: Path
+) -> dict:
+    result = {"source": item.get("source"), "status": item.get("status", "error")}
+    if item.get("status") != "ready":
+        result["error"] = item.get("error")
+        return result
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        candidate = render_selection(item, selection, outpaint_image)
+        stem = Path(item["source"]).stem
+        basename = f"{stem}-{item['profile_id']}-{item['orientation']}"
+        candidate_path = output_dir / f"{basename}-{selection}-candidate.png"
+        candidate.save(candidate_path, format="PNG")
+        rendered = apply_film_style(candidate, item["profile"])
+        print_path = output_dir / f"{basename}-print-300ppi.jpg"
+        preview_path = output_dir / f"{basename}-preview.jpg"
+        save_print(rendered, item["profile"], print_path)
+        with Image.open(print_path) as print_image:
+            save_preview(print_image, preview_path)
+        result.update(
+            {
+                "status": "ready",
+                "error": None,
+                "candidate": str(candidate_path),
+                "outputs": {"print": str(print_path), "preview": str(preview_path)},
+            }
+        )
+    except (KeyError, OSError, ValueError) as exc:
+        result.update({"status": "error", "error": str(exc)})
+    return result
+
+
+def render_manifest(
+    manifest: dict, selection: str, outpaint_image: Path | None, output_dir: Path
+) -> dict:
+    return {
+        "version": MANIFEST_VERSION,
+        "items": [
+            _render_one(item, selection, outpaint_image, output_dir)
+            for item in manifest.get("items", [])
+        ],
+    }
+
+
+def _profile_for_output(manifest: dict) -> dict:
+    ready_items = [item for item in manifest.get("items", []) if item.get("status") == "ready"]
+    if len(ready_items) != 1:
+        raise ValueError("manifest must contain exactly one ready item for verify")
+    profile = ready_items[0].get("profile")
+    if not profile:
+        raise ValueError("manifest has no prepared profile")
+    return profile
+
+
+def _inspect_command(arguments: argparse.Namespace) -> int:
+    manifest = {
+        "version": MANIFEST_VERSION,
+        "items": [inspect_one(Path(path)) for path in arguments.inputs],
+    }
+    _write_json(Path(arguments.output), manifest)
+    return 1 if any(item["status"] == "error" for item in manifest["items"]) else 0
+
+
+def _prepare_command(arguments: argparse.Namespace) -> int:
+    try:
+        manifest = prepare_manifest(
+            Path(arguments.input),
+            Path(arguments.profiles),
+            Path(arguments.output_dir),
+            _parse_pair(arguments.focus),
+            [_parse_box(value) for value in arguments.protected_box],
+            arguments.subject_count,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    _write_json(Path(arguments.output_dir) / "manifest.json", manifest)
+    return 1 if any(item["status"] == "error" for item in manifest["items"]) else 0
+
+
+def _render_command(arguments: argparse.Namespace) -> int:
+    try:
+        manifest = json.loads(Path(arguments.manifest).read_text(encoding="utf-8"))
+        result = render_manifest(
+            manifest,
+            arguments.selection,
+            None if arguments.outpaint_image is None else Path(arguments.outpaint_image),
+            Path(arguments.output_dir),
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, sort_keys=True))
+    errors = [item for item in result["items"] if item["status"] == "error"]
+    for item in errors:
+        print(f"error: {item['source']}: {item['error']}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+def _verify_command(arguments: argparse.Namespace) -> int:
+    errors: list[str]
+    try:
+        manifest = json.loads(Path(arguments.manifest).read_text(encoding="utf-8"))
+        kind = "preview" if "preview" in Path(arguments.output).name.lower() else "print"
+        errors = verify_export(Path(arguments.output), _profile_for_output(manifest), kind)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        errors = [str(exc)]
+    print(json.dumps({"errors": errors}, sort_keys=True))
+    return 1 if errors else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Prepare and render instant photos")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    inspect_parser = commands.add_parser("inspect")
+    inspect_parser.add_argument("inputs", nargs="+")
+    inspect_parser.add_argument("--output", required=True)
+    inspect_parser.set_defaults(handler=_inspect_command)
+
+    prepare_parser = commands.add_parser("prepare")
+    prepare_parser.add_argument("input")
+    prepare_parser.add_argument("--profiles", required=True)
+    prepare_parser.add_argument("--output-dir", required=True)
+    prepare_parser.add_argument("--focus", required=True)
+    prepare_parser.add_argument("--protected-box", action="append", default=[])
+    prepare_parser.add_argument("--subject-count", required=True, type=int)
+    prepare_parser.set_defaults(handler=_prepare_command)
+
+    render_parser = commands.add_parser("render")
+    render_parser.add_argument("manifest")
+    render_parser.add_argument(
+        "--selection", required=True, choices=("crop", "outpaint", "conservative")
+    )
+    render_parser.add_argument("--outpaint-image")
+    render_parser.add_argument("--output-dir", required=True)
+    render_parser.set_defaults(handler=_render_command)
+
+    verify_parser = commands.add_parser("verify")
+    verify_parser.add_argument("output")
+    verify_parser.add_argument("--manifest", required=True)
+    verify_parser.set_defaults(handler=_verify_command)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = build_parser().parse_args(argv)
+    return arguments.handler(arguments)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
