@@ -1,47 +1,56 @@
 ---
 name: creating-print-ready-instant-photos
-description: Use when attached portraits, group photos, or person-and-pet images need a print-ready instant-photo, Polaroid, Instax, 拍立得, 即时成像, 相纸, 人像, or 送洗 treatment.
+description: Use when attached portraits, group photos, person-and-pet images, or event photos need a Polaroid, Instax, 拍立得, 即时成像, instant-film, 相纸, or print-like transformation.
 ---
 
 # Creating Print-Ready Instant Photos
 
-## Overview
+## Core Rule
 
-Process each attached image independently. Accept a minimal invocation, choose the format and orientation automatically, and deliver a fresh-film print front plus preview.
+Transform attached images directly with the available image editing tool. Do not require local scripts, Python packages, command-line setup, or user prompt details.
 
-## Automatic Workflow
+## Subject Protection
 
-Normalize EXIF orientation without changing the source. Inspect people, pets, focal placement, negative space, and source resolution. Choose the format that needs the least disruptive adaptation. Use image editing only for surrounding outpaint; let `scripts/instant_photo.py` construct geometry, border, metadata, and exports.
+Preserve each person's and pet's identity, face, eyes, expression, hair, body shape, pose, clothing, hands, accessories, carried objects, and relative position. Do not beautify, slim, age, repaint, replace, or hallucinate subjects. If framing needs adaptation, crop low-value surroundings or extend background only.
 
-## Protected-Subject Contract
+## Choose Film Type
 
-Define protected boxes for every face, hair region, limb, pose, clothing edge, pet, and important carried object. Preserve their geometry and identity. Apply only broad, feathered emphasis: subject lift ≤0.3 EV, local contrast ≤8%, background saturation reduction ≤5%, and edge darkening ≤0.2 EV. Keep skin, faces, bodies, pets, and poses unchanged.
+Use Instax Wide for landscape group/event photos, Instax Mini for vertical single portraits, and classic Polaroid for square-ish portraits or explicit requests. Default to fresh modern film.
 
-## Crop/Outpaint Selection
+## Film Sheet Geometry
 
-Prepare both candidates whenever the source needs adaptation. Accept a crop only when it removes at most 10% of source area and fully contains every protected box. For outpaint, generate only surroundings and re-composite the complete original source rectangle. State the protected-subject decision, both candidates, and that re-composition in the delivery plan. Select the stronger valid candidate; never claim preservation without that re-composite.
+The final canvas is the instant-film sheet itself, edge to edge. Show no outside background: no tabletop, drop shadow, outer glow, scanned border shadow, or extra white page.
 
-## Deterministic Commands
+Create clean physical film geometry:
 
-Run this recorded sequence, replacing uppercase values with the prepared paths and decisions:
+- off-white matte-satin border with subtle uniform texture
+- symmetric left and right borders, modest top border, thicker bottom chemical-pod margin
+- straight image window with slightly softened corners
+- gently rounded outer corners only; no curled, bent, warped, or photographed-on-surface look
+
+Avoid strong side seams, vertical crease lines, stains, scratches, dust specks, handwriting, logos, watermarks, and fake captions.
+
+## Instant-Camera Rendering
+
+Make the photo area feel captured by a real instant camera, not a phone photo inside a frame. Use moderate lens softness, limited dynamic range, flash-like foreground emphasis, highlight compression, subtle chemical color diffusion, fine grain, mild corner falloff, faint uneven development density, and natural skin tones. Keep it restrained. Preserve existing event text when possible; never add new text.
+
+## Prompt Pattern
+
+Use this concise edit prompt shape:
 
 ```text
-python scripts/instant_photo.py inspect INPUT [INPUT ...] --output MANIFEST
-python scripts/instant_photo.py prepare INPUT --profiles FILE --output-dir DIR --focus X,Y --subject-count N [--protected-box L,T,R,B]
-python scripts/instant_photo.py render MANIFEST --selection crop|outpaint|conservative [--outpaint-image PATH] --output-dir DIR
-python scripts/instant_photo.py verify OUTPUT --manifest MANIFEST
+Transform the attached image into an authentic fresh instant-camera print.
+The final canvas is the instant film sheet itself, edge to edge: no outside background, no drop shadow, no tabletop, no mockup.
+Use [Instax Wide / classic Polaroid / Instax Mini] geometry with an off-white matte border, straight image window, and thicker bottom chemical-pod margin.
+Preserve all subjects exactly: identity, faces, expressions, hair, bodies, poses, clothing, hands, accessories, and relative positions.
+Make the photo area feel shot on real instant film: moderate lens softness, limited dynamic range, flash-like foreground emphasis, highlight compression, subtle chemical color diffusion, fine grain, mild corner falloff, faint uneven development density.
+Fresh film only; avoid aging, dirt, scratches, handwriting, logos, warped paper, side seam lines, fake text, fake people, altered faces, and distorted hands.
 ```
 
-Keep the inspect manifest as an input record; pass `DIR/manifest.json`, written by `prepare`, to `render` and `verify`. Add `--outpaint-image PATH` only for `outpaint`. State these literal default templates, not substitute placeholders: `{stem}-{profile_id}-{orientation}-print-300ppi.jpg` and `{stem}-{profile_id}-{orientation}-preview.jpg`. Keep the print front sRGB, 300 PPI, exact profile geometry, shadow-free, and free of text or logos.
+## Quality Check
 
-## Fallback Order
-
-Retry implausible outpaint once with a narrower surrounding-area request. Use a valid crop after that failure. Use conservative extension when neither candidate is valid. Continue batch processing after a per-file error and report the affected input.
-
-## Quality Gate
-
-Verify protected-subject integrity, crop safety, source re-composition, seam quality, restrained rendering, exact dimensions, 300 PPI, sRGB, no alpha, and unambiguous filenames before delivery. Report limited print sharpness for low-resolution inputs.
+Before delivery, inspect whether the output is an edge-to-edge film sheet rather than a product mockup. Retry once for outside whitespace, table/background, film shadow, border defects, altered faces, distorted hands, or heavy vintage damage. Save into the project only when it is a reusable demo or asset.
 
 ## Reference Routing
 
-Read `references/format-profiles.json` for dimensions and `references/instant-film-characteristics.md` before selecting rendering. Use `device`, `sheet`, or `back` only when explicitly requested.
+Read `references/instant-film-characteristics.md` when more film adjectives or geometry reminders are needed.

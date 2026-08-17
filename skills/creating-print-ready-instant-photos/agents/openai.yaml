@@ -1,4 +1,4 @@
 interface:
   display_name: "Print-Ready Instant Photos"
-  short_description: "Create faithful, print-ready instant photos"
+  short_description: "Turn attached photos into authentic fresh instant-film images"
   default_prompt: "Use $creating-print-ready-instant-photos to process the attached image."

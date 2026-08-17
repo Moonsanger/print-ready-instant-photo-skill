@@ -1,9 +1,37 @@
-# Instant-film characteristics
+# Instant-Film Characteristics
 
-| Rendering | Apply | Keep subjects unchanged |
-| --- | --- | --- |
-| Fresh Instax | Use clear, sharp imagery, vivid color, natural skin tones, and fine grain. | Lift ≤0.3 EV; local contrast ≤8%; reduce background saturation by ≤5%; edge darkening ≤0.2 EV. |
-| Fresh Polaroid | Use slightly softer detail with restrained, plausible color and contrast variation. | Apply the same bounds; do not retouch geometry, skin, faces, bodies, poses, or pets. |
-| Optional aged | Add only the explicitly requested degree of wear after the fresh baseline. | Never select aging implicitly or use it to obscure subject detail. |
+Use this reference only when the base skill needs sharper visual control.
 
-Use the profile file as the geometry source of truth. Recheck manufacturer sources before changing it: [Fujifilm Instax film](https://www.fujifilm.com/us/en/consumer/instax/film), [Fujifilm technical data](https://asset.fujifilm.com/master/apac/files/2020-06/acf110878e2c263a1a0c13b762fb1cbe/instax_datasheet.pdf), [Polaroid i-Type](https://www.polaroid.com/en_us/products/color-itype-instant-film), and [Polaroid Go](https://www.polaroid.com/en_us/products/color-go-instant-film).
+## Geometry
+
+- Instax Wide: landscape sheet, about 108 x 86 mm outer size, about 99 x 62 mm image area.
+- Classic Polaroid/i-Type/600: portrait-leaning sheet, about 107 x 88 mm outer size, near-square image window, large bottom border.
+- Instax Mini: vertical sheet, best for single portraits.
+
+For generated outputs, the canvas should be the film sheet itself. Do not render the film as an object lying on a table or floating on a white page.
+
+## Border
+
+Use an off-white matte-satin border with very subtle plastic/paper texture. The side borders should be even, the top modest, and the bottom margin thicker for the chemical pod. The image window should be straight and clean. Avoid visible side seams, crease lines, curled corners, dust, stains, scratches, and strong paper texture.
+
+## Photo Area
+
+Fresh instant-camera rendering should feel optically and chemically different from a phone photo:
+
+- moderate lens softness
+- limited dynamic range
+- flash-like foreground emphasis
+- slight highlight compression
+- subtle chemical color diffusion
+- fine film grain
+- mild corner falloff
+- faint uneven development density
+- natural skin tones with slightly imperfect saturation
+
+Do not add aging damage unless explicitly requested.
+
+## Sources
+
+- Fujifilm Instax film dimensions: https://www.fujifilm.com/us/en/consumer/instax/film
+- Polaroid photo dimensions: https://support.polaroid.com/hc/en-us/articles/115012363647-What-are-Polaroid-photo-dimensions
+- Polaroid temperature/rendering behavior: https://support.polaroid.com/hc/en-us/articles/115012361067-How-does-temperature-affect-Polaroid-film

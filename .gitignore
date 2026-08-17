@@ -1,6 +1,6 @@
 .worktrees/
 .venv/
+.DS_Store
 __pycache__/
 .pytest_cache/
 *.pyc
-skills/creating-print-ready-instant-photos/tests/generated/
