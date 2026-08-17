@@ -7,7 +7,7 @@ description: Use when attached portraits, group photos, person-and-pet images, o
 
 ## Core Rule
 
-Transform attached images directly with the available image editing tool. Do not require local scripts, Python packages, command-line setup, or user prompt details.
+Transform attached images directly with the available image editing tool. Do not require local scripts, Python packages, command-line setup, or user prompt details. Lead the prompt with instant-film adjectives before geometry so the result is not a crisp digital photo inside a border.
 
 ## Subject Protection
 
@@ -28,23 +28,25 @@ Create clean physical film geometry:
 - straight image window with slightly softened corners
 - gently rounded outer corners only; no curled, bent, warped, or photographed-on-surface look
 
-Avoid strong side seams, vertical crease lines, stains, scratches, dust specks, handwriting, logos, watermarks, and fake captions.
+Avoid strong side seams, vertical crease lines, dark outer rim lines, stains, scratches, dust specks, handwriting, logos, watermarks, and fake captions.
 
-## Instant-Camera Rendering
+## Adjective-First Rendering
 
-Make the photo area feel captured by a real instant camera, not a phone photo inside a frame. Use moderate lens softness, limited dynamic range, flash-like foreground emphasis, highlight compression, subtle chemical color diffusion, fine grain, mild corner falloff, faint uneven development density, and natural skin tones. Keep it restrained. Preserve existing event text when possible; never add new text.
+Start with tactile instant-film descriptors: creamy off-white, soft-matte, gentle haze, slightly under-sharp, flash-touched foreground, compressed shadows, compressed highlights, chemical color bloom, diffused reds and blues, faint magenta/cyan drift, fine powdery grain, subtle emulsion softness, mild lens falloff, uneven but delicate development density, tactile clean film stock, fresh-not-vintage.
+
+Make the photo area feel optically and chemically exposed by a real instant camera, not a phone photo inside a frame. For night scenes, let neon bloom softly and keep dark water or shadows compressed and grainy. Preserve existing event text when possible; never add new text.
 
 ## Prompt Pattern
 
 Use this concise edit prompt shape:
 
 ```text
-Transform the attached image into an authentic fresh instant-camera print.
+Create an authentic fresh instant-film photograph from the attached image, driven by instant-camera visual adjectives first: creamy off-white, soft-matte, gentle haze, slightly under-sharp, flash-touched foreground, compressed shadows, compressed highlights, chemical color bloom, diffused colors, faint magenta/cyan drift, fine powdery grain, subtle emulsion softness, mild lens falloff, uneven but delicate development density, tactile clean film stock, fresh-not-vintage.
+Make the photo area feel optically and chemically exposed by a real instant camera, not like a crisp phone photo placed in a border.
 The final canvas is the instant film sheet itself, edge to edge: no outside background, no drop shadow, no tabletop, no mockup.
 Use [Instax Wide / classic Polaroid / Instax Mini] geometry with an off-white matte border, straight image window, and thicker bottom chemical-pod margin.
 Preserve all subjects exactly: identity, faces, expressions, hair, bodies, poses, clothing, hands, accessories, and relative positions.
-Make the photo area feel shot on real instant film: moderate lens softness, limited dynamic range, flash-like foreground emphasis, highlight compression, subtle chemical color diffusion, fine grain, mild corner falloff, faint uneven development density.
-Fresh film only; avoid aging, dirt, scratches, handwriting, logos, warped paper, side seam lines, fake text, fake people, altered faces, and distorted hands.
+Fresh film only; avoid digital clarity, glossy poster sharpness, aging, dirt, scratches, handwriting, logos, warped paper, side seam lines, dark outer rim lines, fake text, fake people, altered faces, and distorted hands.
 ```
 
 ## Quality Check

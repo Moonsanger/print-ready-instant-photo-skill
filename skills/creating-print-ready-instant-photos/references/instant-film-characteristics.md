@@ -14,6 +14,27 @@ For generated outputs, the canvas should be the film sheet itself. Do not render
 
 Use an off-white matte-satin border with very subtle plastic/paper texture. The side borders should be even, the top modest, and the bottom margin thicker for the chemical pod. The image window should be straight and clean. Avoid visible side seams, crease lines, curled corners, dust, stains, scratches, and strong paper texture.
 
+## Adjective Bank
+
+Lead image prompts with these descriptors before mentioning the border:
+
+- creamy off-white
+- soft-matte
+- gentle haze
+- slightly under-sharp
+- flash-touched foreground
+- compressed shadows
+- compressed highlights
+- chemical color bloom
+- diffused reds and blues
+- faint magenta/cyan drift
+- fine powdery grain
+- subtle emulsion softness
+- mild lens falloff
+- uneven but delicate development density
+- tactile clean film stock
+- fresh-not-vintage
+
 ## Photo Area
 
 Fresh instant-camera rendering should feel optically and chemically different from a phone photo:
