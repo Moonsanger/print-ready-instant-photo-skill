@@ -689,6 +689,9 @@ def prepare_manifest(
     protected_boxes: list[Box],
     subject_count: int,
 ) -> dict:
+    source_path = Path(source_path).resolve()
+    profiles_path = Path(profiles_path).resolve()
+    output_dir = Path(output_dir).resolve()
     item = prepare_one(
         source_path, profiles_path, output_dir, focus, protected_boxes, subject_count
     )
@@ -725,11 +728,58 @@ def load_crop_candidate(manifest: dict) -> Image.Image:
 
 def conservative_extension(source: Image.Image, plan: OutpaintPlan) -> Image.Image:
     """Blur only synthesized extension pixels, then restore the full source."""
-    extension = ImageOps.fit(
-        source.convert("RGB"), plan.canvas_size, method=Image.Resampling.LANCZOS
-    ).filter(ImageFilter.GaussianBlur(max(8.0, min(plan.canvas_size) * 0.04)))
-    extension.paste(source.convert("RGB"), (plan.source_box.left, plan.source_box.top))
-    return extension
+    source = source.convert("RGB")
+    box = plan.source_box
+    if (box.width, box.height) != source.size:
+        raise ValueError("source dimensions must match the prepared source box")
+
+    extension = Image.new("RGB", plan.canvas_size, source.getpixel((0, 0)))
+
+    def paste_resized(image: Image.Image, destination: Box) -> None:
+        if destination.width and destination.height:
+            extension.paste(
+                image.resize(
+                    (destination.width, destination.height), Image.Resampling.NEAREST
+                ),
+                (destination.left, destination.top),
+            )
+
+    canvas_width, canvas_height = plan.canvas_size
+    left = Box(0, box.top, box.left, box.bottom)
+    right = Box(box.right, box.top, canvas_width, box.bottom)
+    top = Box(box.left, 0, box.right, box.top)
+    bottom = Box(box.left, box.bottom, box.right, canvas_height)
+    paste_resized(source.crop((0, 0, 1, source.height)), left)
+    paste_resized(source.crop((source.width - 1, 0, source.width, source.height)), right)
+    paste_resized(source.crop((0, 0, source.width, 1)), top)
+    paste_resized(source.crop((0, source.height - 1, source.width, source.height)), bottom)
+
+    for corner, pixel in (
+        (Box(0, 0, box.left, box.top), source.getpixel((0, 0))),
+        (Box(box.right, 0, canvas_width, box.top), source.getpixel((source.width - 1, 0))),
+        (Box(0, box.bottom, box.left, canvas_height), source.getpixel((0, source.height - 1))),
+        (Box(box.right, box.bottom, canvas_width, canvas_height), source.getpixel((source.width - 1, source.height - 1))),
+    ):
+        if corner.width and corner.height:
+            extension.paste(Image.new("RGB", (corner.width, corner.height), pixel), (corner.left, corner.top))
+
+    blurred = extension.copy()
+    blur_radius = max(8.0, min(plan.canvas_size) * 0.04)
+    for region in (
+        Box(0, 0, box.left, canvas_height),
+        Box(box.right, 0, canvas_width, canvas_height),
+        Box(box.left, 0, box.right, box.top),
+        Box(box.left, box.bottom, box.right, canvas_height),
+    ):
+        if region.width and region.height:
+            blurred.paste(
+                extension.crop(tuple(_box_values(region))).filter(
+                    ImageFilter.GaussianBlur(blur_radius)
+                ),
+                (region.left, region.top),
+            )
+    blurred.paste(source, (box.left, box.top))
+    return blurred
 
 
 def render_selection(

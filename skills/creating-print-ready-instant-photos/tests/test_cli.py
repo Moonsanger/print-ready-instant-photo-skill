@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -11,13 +12,21 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 SCRIPT = SKILL_DIR / "scripts" / "instant_photo.py"
 PROFILES = SKILL_DIR / "references" / "format-profiles.json"
 
+spec = importlib.util.spec_from_file_location("instant_photo", SCRIPT)
+assert spec is not None and spec.loader is not None
+instant_photo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(instant_photo)
 
-def run_cli(*arguments: str) -> subprocess.CompletedProcess[str]:
+
+def run_cli(
+    *arguments: str, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(SCRIPT), *arguments],
         text=True,
         capture_output=True,
         check=False,
+        cwd=cwd,
     )
 
 
@@ -152,3 +161,66 @@ def test_verify_prints_json_errors_and_fails_for_invalid_export(tmp_path):
     assert result.returncode == 1
     payload = json.loads(result.stdout)
     assert payload["errors"] == ["wrong print dimensions", "missing sRGB profile", "wrong print DPI"]
+
+
+def test_conservative_extension_uses_only_edge_colors_and_restores_source_box():
+    source = Image.new("RGB", (4, 2))
+    colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
+    for x, color in enumerate(colors):
+        for y in range(source.height):
+            source.putpixel((x, y), color)
+    plan = instant_photo.OutpaintPlan(
+        canvas_size=(40, 2),
+        source_box=instant_photo.Box(18, 0, 22, 2),
+        added_fraction=9.0,
+    )
+
+    extended = instant_photo.conservative_extension(source, plan)
+
+    assert extended.crop((18, 0, 22, 2)).tobytes() == source.tobytes()
+    assert extended.getpixel((8, 0)) == (255, 0, 0)
+    assert extended.getpixel((32, 0)) == (255, 255, 0)
+
+
+def test_prepare_relative_paths_can_render_from_another_working_directory(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    source = project / "input.png"
+    make_source(source)
+    profiles = project / "profiles.json"
+    profiles.write_text(PROFILES.read_text())
+
+    prepared = run_cli(
+        "prepare",
+        "input.png",
+        "--profiles",
+        "profiles.json",
+        "--output-dir",
+        "prepared",
+        "--focus",
+        "300,400",
+        "--subject-count",
+        "1",
+        cwd=project,
+    )
+
+    assert prepared.returncode == 0, prepared.stderr
+    manifest_path = project / "prepared" / "manifest.json"
+    item = json.loads(manifest_path.read_text())["items"][0]
+    assert Path(item["source"]).is_absolute()
+    assert Path(item["crop"]["path"]).is_absolute()
+    assert Path(item["outpaint"]["guide_path"]).is_absolute()
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    rendered = run_cli(
+        "render",
+        str(manifest_path),
+        "--selection",
+        "conservative",
+        "--output-dir",
+        str(tmp_path / "rendered"),
+        cwd=elsewhere,
+    )
+
+    assert rendered.returncode == 0, rendered.stderr
