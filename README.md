@@ -1,6 +1,6 @@
-# Codex Image Skills
+# Print-Ready Instant Photo Skill
 
-Reusable Codex skills for faithful, practical image transformations. The first skill converts attached portraits, group photos, and person-and-pet images into fresh instant-photo designs while protecting the original subjects.
+An independent Codex skill that converts attached portraits, group photos, and person-and-pet images into fresh, print-ready instant photos while protecting the original subjects.
 
 ## Available skills
 
@@ -13,8 +13,8 @@ Reusable Codex skills for faithful, practical image transformations. The first s
 Clone this repository, then copy the skill subdirectory into your Codex skills directory:
 
 ```bash
-git clone https://github.com/moonsanger/codex-image-skills.git
-cp -R codex-image-skills/skills/creating-print-ready-instant-photos "$CODEX_HOME/skills/"
+git clone https://github.com/Moonsanger/print-ready-instant-photo-skill.git
+cp -R print-ready-instant-photo-skill/skills/creating-print-ready-instant-photos "$CODEX_HOME/skills/"
 ```
 
 For local script use, install the development dependencies:
