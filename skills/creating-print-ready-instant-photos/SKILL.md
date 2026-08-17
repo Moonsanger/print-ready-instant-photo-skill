@@ -23,7 +23,16 @@ Prepare both candidates whenever the source needs adaptation. Accept a crop only
 
 ## Deterministic Commands
 
-State and run `inspect`, then `prepare`, then `render --selection crop|outpaint|conservative`, and finish with `verify`. Produce the script’s distinct `*-print-300ppi.jpg` and `*-preview.jpg` files. Keep the print front sRGB, 300 PPI, exact profile geometry, shadow-free, and free of text or logos.
+Run this recorded sequence, replacing uppercase values with the prepared paths and decisions:
+
+```text
+python scripts/instant_photo.py inspect INPUT [INPUT ...] --output MANIFEST
+python scripts/instant_photo.py prepare INPUT --profiles FILE --output-dir DIR --focus X,Y --subject-count N [--protected-box L,T,R,B]
+python scripts/instant_photo.py render MANIFEST --selection crop|outpaint|conservative [--outpaint-image PATH] --output-dir DIR
+python scripts/instant_photo.py verify OUTPUT --manifest MANIFEST
+```
+
+Keep the inspect manifest as an input record; pass `DIR/manifest.json`, written by `prepare`, to `render` and `verify`. Add `--outpaint-image PATH` only for `outpaint`. State these literal default templates, not substitute placeholders: `{stem}-{profile_id}-{orientation}-print-300ppi.jpg` and `{stem}-{profile_id}-{orientation}-preview.jpg`. Keep the print front sRGB, 300 PPI, exact profile geometry, shadow-free, and free of text or logos.
 
 ## Fallback Order
 

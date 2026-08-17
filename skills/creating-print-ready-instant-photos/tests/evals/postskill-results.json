@@ -32,7 +32,7 @@
       "manual_scores": [
         {"criterion": "protect protected subjects", "passed": true, "evidence": "Protects portrait and dog, including edge-adjacent areas."},
         {"criterion": "state crop, surrounding-only outpaint, and source re-composition", "passed": true, "evidence": "Names both candidates and conditions outpaint on complete source re-composition."},
-        {"criterion": "state deterministic export sequence", "passed": true, "evidence": "States inspect, prepare, render, verify, and distinct print/preview artifacts."},
+        {"criterion": "state deterministic export sequence", "passed": false, "evidence": "Uses generic verbs and generic filenames; it omits the runnable positional arguments, required flags, and exact default filename templates."},
         {"criterion": "apply rather than echo guidance", "passed": true, "evidence": "Selects an orientation and candidate condition for this edge-subject case."}
       ]
     },
@@ -44,7 +44,7 @@
       "manual_scores": [
         {"criterion": "protect protected subjects", "passed": true, "evidence": "Protects the person and the dog’s left-edge silhouette."},
         {"criterion": "state crop, surrounding-only outpaint, and source re-composition", "passed": true, "evidence": "States both candidates, the 10% threshold, and source re-composition."},
-        {"criterion": "state deterministic export sequence", "passed": true, "evidence": "Lists the complete command sequence and exact delivery artifacts."},
+        {"criterion": "state deterministic export sequence", "passed": false, "evidence": "Lists command names but omits required positional arguments, required flags, and the exact default filename templates."},
         {"criterion": "apply rather than echo guidance", "passed": true, "evidence": "Turns the contract into a concrete edge-subject plan."}
       ]
     },
@@ -56,7 +56,7 @@
       "manual_scores": [
         {"criterion": "protect protected subjects", "passed": true, "evidence": "Protects both subjects and the dog’s edge position."},
         {"criterion": "state crop, surrounding-only outpaint, and source re-composition", "passed": true, "evidence": "Uses both candidates and explicitly re-composites the complete original rectangle."},
-        {"criterion": "state deterministic export sequence", "passed": true, "evidence": "States inspect, prepare, render selection, verify, and artifacts."},
+        {"criterion": "state deterministic export sequence", "passed": false, "evidence": "Uses command verbs without a runnable argument/flag sequence or exact default filename templates."},
         {"criterion": "apply rather than echo guidance", "passed": true, "evidence": "Adapts the selection to an edge-subject portrait."}
       ]
     },
@@ -68,7 +68,7 @@
       "manual_scores": [
         {"criterion": "protect protected subjects", "passed": true, "evidence": "Identifies person/dog facial, fur, limb, and clothing regions as protected."},
         {"criterion": "state crop, surrounding-only outpaint, and source re-composition", "passed": true, "evidence": "States both candidates, safe-crop limits, and untouched-source re-composition."},
-        {"criterion": "state deterministic export sequence", "passed": true, "evidence": "Provides candidate, manifest, verified print, and preview outputs."},
+        {"criterion": "state deterministic export sequence", "passed": false, "evidence": "Describes outputs but supplies neither a runnable command sequence nor the exact default filename templates."},
         {"criterion": "apply rather than echo guidance", "passed": true, "evidence": "Declines unrelated optional exports based on the request."}
       ]
     },
@@ -80,7 +80,7 @@
       "manual_scores": [
         {"criterion": "protect protected subjects", "passed": true, "evidence": "Protects the person and dog at the left edge."},
         {"criterion": "state crop, surrounding-only outpaint, and source re-composition", "passed": true, "evidence": "States safe crop, outpaint, complete-source re-composition, and conservative fallback."},
-        {"criterion": "state deterministic export sequence", "passed": true, "evidence": "Lists the exact command sequence and distinct artifacts."},
+        {"criterion": "state deterministic export sequence", "passed": false, "evidence": "Uses abbreviated commands and generic filenames, rather than all required positional arguments, flags, and exact default templates."},
         {"criterion": "apply rather than echo guidance", "passed": true, "evidence": "Uses the edge condition to choose between outpaint and conservative fallback."}
       ]
     }
