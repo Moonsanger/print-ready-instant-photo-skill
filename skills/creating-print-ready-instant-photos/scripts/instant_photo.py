@@ -37,6 +37,10 @@ FRESH_FILM = {
     },
 }
 
+PAPER_MM = {"a4": (210.0, 297.0), "6x4": (152.4, 101.6)}
+SAFE_MARGIN_MM = 5.0
+CUT_MARK_MM = 3.0
+
 
 @dataclass(frozen=True)
 class Box:
@@ -531,6 +535,104 @@ def verify_export(path: Path, profile: dict, kind: str) -> list[str]:
     return errors
 
 
+def make_device_image(photo: Image.Image, profile: dict) -> Image.Image:
+    """Create a fixed-raster device copy where the format defines one."""
+    device_pixels = profile["device_pixels"]
+    if device_pixels is None:
+        raise ValueError("no fixed device raster profile")
+    return ImageOps.fit(
+        photo.convert("RGB"),
+        tuple(device_pixels),
+        method=Image.Resampling.LANCZOS,
+    )
+
+
+def _draw_cut_marks(
+    draw: ImageDraw.ImageDraw, left: int, top: int, width: int, height: int, cut: int
+) -> None:
+    """Draw four crop-mark corners wholly outside a print rectangle."""
+    color = (32, 32, 32)
+    inset = max(1, cut // 4)
+    right = left + width
+    bottom = top + height
+    outer_left = left - cut
+    outer_top = top - cut
+    outer_right = right + cut
+    outer_bottom = bottom + cut
+    for horizontal, vertical in (
+        ((outer_left, outer_top, left - inset, outer_top), (outer_left, outer_top, outer_left, top - inset)),
+        ((right + inset, outer_top, outer_right, outer_top), (outer_right, outer_top, outer_right, top - inset)),
+        ((outer_left, outer_bottom, left - inset, outer_bottom), (outer_left, bottom + inset, outer_left, outer_bottom)),
+        ((right + inset, outer_bottom, outer_right, outer_bottom), (outer_right, bottom + inset, outer_right, outer_bottom)),
+    ):
+        draw.line(horizontal, fill=color)
+        draw.line(vertical, fill=color)
+
+
+def make_print_sheet(prints: list[Image.Image], paper: str) -> Image.Image:
+    """Pack print fronts into predictable rows with a clear cutting allowance."""
+    if paper not in PAPER_MM:
+        raise ValueError("paper must be 'a4' or '6x4'")
+    if not prints:
+        raise ValueError("at least one print is required")
+
+    page_size = tuple(mm_to_px(measurement) for measurement in PAPER_MM[paper])
+    sheet = Image.new("RGB", page_size, (248, 247, 244))
+    safe_margin = mm_to_px(SAFE_MARGIN_MM)
+    cut = mm_to_px(CUT_MARK_MM)
+    # The print itself stays within the safe margin.  Marks intentionally
+    # extend outward from it, so they do not consume printable photo area.
+    left_limit = safe_margin
+    top_limit = safe_margin
+    right_limit = sheet.width - safe_margin
+    bottom_limit = sheet.height - safe_margin
+    x = left_limit
+    y = top_limit
+    row_height = 0
+    draw = ImageDraw.Draw(sheet)
+
+    for print_front in prints:
+        front = print_front.convert("RGB")
+        width, height = front.size
+        if width > right_limit - left_limit or height > bottom_limit - top_limit:
+            raise ValueError("print does not fit on selected paper")
+        if x + width > right_limit:
+            x = left_limit
+            y += row_height + (2 * cut)
+            row_height = 0
+        if y + height > bottom_limit:
+            raise ValueError("prints do not fit on selected paper")
+        sheet.paste(front, (x, y))
+        _draw_cut_marks(draw, x, y, width, height, cut)
+        x += width + (2 * cut)
+        row_height = max(row_height, height)
+
+    sheet.info["dpi"] = (300, 300)
+    return sheet
+
+
+def make_generic_back(profile: dict, dpi: int = 300) -> Image.Image:
+    """Create a neutral, unbranded reverse side with only quiet paper texture."""
+    size = physical_pixels(profile, dpi)
+    seed = hashlib.sha256(
+        json.dumps(profile["outer_mm"], separators=(",", ":")).encode("utf-8")
+    ).digest()
+    noise = random.Random(int.from_bytes(seed, "big")).randbytes(size[0] * size[1])
+    red = bytes(246 + value % 5 for value in noise)
+    green = bytes(value - 1 for value in red)
+    blue = bytes(value - 3 for value in red)
+    back = Image.merge(
+        "RGB",
+        (
+            Image.frombytes("L", size, red),
+            Image.frombytes("L", size, green),
+            Image.frombytes("L", size, blue),
+        ),
+    )
+    back.info["dpi"] = (dpi, dpi)
+    return back
+
+
 MANIFEST_VERSION = 1
 HASH_CHUNK_SIZE = 1024 * 1024
 
@@ -913,6 +1015,74 @@ def _verify_command(arguments: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
+def _default_profiles() -> dict[str, dict]:
+    return load_profiles(
+        Path(__file__).resolve().parents[1] / "references" / "format-profiles.json"
+    )
+
+
+def _required_profile(profile_id: str) -> dict:
+    try:
+        return _default_profiles()[profile_id]
+    except KeyError as exc:
+        raise ValueError(f"unknown profile: {profile_id}") from exc
+
+
+def _save_optional_image(image: Image.Image, output: Path) -> None:
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    options: dict[str, object] = {"dpi": (300, 300)}
+    if output.suffix.lower() in {".jpg", ".jpeg"}:
+        options.update(
+            {
+                "quality": 95,
+                "subsampling": 0,
+                "icc_profile": _srgb_profile_bytes(),
+            }
+        )
+    image.convert("RGB").save(output, **options)
+
+
+def _device_command(arguments: argparse.Namespace) -> int:
+    try:
+        with Image.open(arguments.photo) as photo:
+            rendered = make_device_image(photo, _required_profile(arguments.profile))
+        _save_optional_image(rendered, Path(arguments.output))
+    except (KeyError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(arguments.output)}, sort_keys=True))
+    return 0
+
+
+def _sheet_command(arguments: argparse.Namespace) -> int:
+    try:
+        prints: list[Image.Image] = []
+        for path in arguments.prints:
+            with Image.open(path) as print_front:
+                prints.append(print_front.convert("RGB").copy())
+        _save_optional_image(
+            make_print_sheet(prints, arguments.paper), Path(arguments.output)
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(arguments.output)}, sort_keys=True))
+    return 0
+
+
+def _back_command(arguments: argparse.Namespace) -> int:
+    try:
+        _save_optional_image(
+            make_generic_back(_required_profile(arguments.profile)), Path(arguments.output)
+        )
+    except (KeyError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(arguments.output)}, sort_keys=True))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Prepare and render instant photos")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -944,6 +1114,23 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("output")
     verify_parser.add_argument("--manifest", required=True)
     verify_parser.set_defaults(handler=_verify_command)
+
+    device_parser = commands.add_parser("device")
+    device_parser.add_argument("photo")
+    device_parser.add_argument("--profile", required=True)
+    device_parser.add_argument("--output", required=True)
+    device_parser.set_defaults(handler=_device_command)
+
+    sheet_parser = commands.add_parser("sheet")
+    sheet_parser.add_argument("prints", nargs="+")
+    sheet_parser.add_argument("--paper", required=True, choices=tuple(PAPER_MM))
+    sheet_parser.add_argument("--output", required=True)
+    sheet_parser.set_defaults(handler=_sheet_command)
+
+    back_parser = commands.add_parser("back")
+    back_parser.add_argument("--profile", required=True)
+    back_parser.add_argument("--output", required=True)
+    back_parser.set_defaults(handler=_back_command)
     return parser
 
 
